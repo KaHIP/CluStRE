@@ -402,12 +402,18 @@ inline uint32_t fnv2a(uint64_t eightBytes, uint32_t hash = Seed) {
 }
 
 struct PairHash {
+    // Packs both IDs into 64 bits and mixes them (MurmurHash3 finalizer). Hash tables
+    // take the start position from the high bits and a tag from the low ones, so small
+    // IDs must affect all bits; otherwise entries crowd into a small part of the table.
     template <typename T1, typename T2>
     std::size_t operator()(const std::pair<T1, T2>& pair) const {
-        std::size_t hash1 = std::hash<T1>{}(pair.first);
-        std::size_t hash2 = std::hash<T2>{}(pair.second);
-        // Combine the hashes (example: XOR with a prime multiplier)
-        return hash1 ^ (hash2 + 0x9e3779b9 + (hash1 << 6) + (hash1 >> 2));
+        std::uint64_t key = (static_cast<std::uint64_t>(pair.first) << 32) ^ static_cast<std::uint64_t>(pair.second);
+        key ^= key >> 33;
+        key *= 0xff51afd7ed558ccdULL;
+        key ^= key >> 33;
+        key *= 0xc4ceb9fe1a85ec53ULL;
+        key ^= key >> 33;
+        return static_cast<std::size_t>(key);
     }
 };
 
